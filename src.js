@@ -7,6 +7,319 @@
   const TO = 15000,
     MAXP = 4;
 
+  // Language of the result page: German if the browser's preferred language is German,
+  // English for every other language. Can be switched on the result page.
+  let lang = /^de(-|$)/i.test(
+    (navigator.languages && navigator.languages[0]) || navigator.language || "",
+  )
+    ? "de"
+    : "en";
+
+  // Texts [German, English]. {0}, {1} … are replaced by the message arguments.
+  // Arguments can be plain values or messages themselves (rendered recursively)
+  const D = {
+    q: ["„{0}“", "“{0}”"],
+    cat: ["{0}{1}", "{0}{1}"],
+    note: ["Hinweis: {0}", "Note: {0}"],
+    more: ["… und {0} weitere", "… and {0} more"],
+    none: ["keiner", "none"],
+    popup: [
+      "Pop-up wurde blockiert.",
+      "The pop-up was blocked. Please allow pop-ups for this site.",
+    ],
+    emptyHl: ["leerer hreflang-Wert", "empty hreflang value"],
+    underscore: [
+      "Unterstrich statt Bindestrich (richtig wäre {0})",
+      "underscore instead of hyphen (correct: {0})",
+    ],
+    hintLang: [
+      "{0} ist kein Sprachcode (gemeint ist vermutlich {1})",
+      "{0} is not a language code (probably meant: {1})",
+    ],
+    countryCode: [
+      "{0} ist ein Länder-, kein Sprachcode – hreflang beginnt immer mit der Sprache, z. B. de-{1}",
+      "{0} is a country code, not a language code – hreflang always starts with the language, e.g. de-{1}",
+    ],
+    notLang: ["{0} ist kein ISO-639-1-Sprachcode", "{0} is not an ISO 639-1 language code"],
+    notScript: [
+      "{0} ist kein ISO-15924-Schriftcode (z. B. Hant, Hans, Latn, Cyrl)",
+      "{0} is not an ISO 15924 script code (e.g. Hant, Hans, Latn, Cyrl)",
+    ],
+    tooMany: [
+      "zu viele Bestandteile (erlaubt: Sprache, optional Schrift und Region)",
+      "too many subtags (allowed: language, optional script and region)",
+    ],
+    notRegion: [
+      "{0} ist kein ISO-3166-1-Alpha-2-Regionscode{1}",
+      "{0} is not an ISO 3166-1 alpha-2 region code{1}",
+    ],
+    regUk: [
+      " (reservierter Code ohne Wirkung, für Großbritannien richtig: GB)",
+      " (reserved code without effect, correct for the United Kingdom: GB)",
+    ],
+    regNum: [
+      " (numerische Regionen unterstützt Google nicht, die Doku nennt es-419 ausdrücklich als Beispiel)",
+      " (Google does not support numeric regions, its documentation names es-419 explicitly as an example)",
+    ],
+    noHref: ["kein href-Attribut", "no href attribute"],
+    emptyHref: ["ein leeres href", "an empty href"],
+    hlBody: [
+      "hreflang-Tag {0}{1} steht im <body> statt im <head> und wird von Google ignoriert",
+      "hreflang tag {0}{1} is in the <body> instead of the <head> and is ignored by Google",
+    ],
+    hlNoHref: ["hreflang-Tag {0} hat {1} und wird ignoriert", "hreflang tag {0} has {1} and is ignored"],
+    hlBadUrl: [
+      "hreflang-Tag {0} hat keine gültige URL ({1}) und wird ignoriert",
+      "hreflang tag {0} has an invalid URL ({1}) and is ignored",
+    ],
+    hlNotHttp: [
+      "hreflang-Tag {0} zeigt nicht auf eine http(s)-URL ({1}) und wird ignoriert",
+      "hreflang tag {0} does not point to an http(s) URL ({1}) and is ignored",
+    ],
+    hlFrag: [
+      "hreflang-Tag {0} enthält ein Fragment (#…): {1}. Google ignoriert Fragmente, verglichen wird die URL ohne Fragment",
+      "hreflang tag {0} contains a fragment (#…): {1}. Google ignores fragments, the URL is compared without the fragment",
+    ],
+    noscript: [
+      "Tag in <noscript> wird ignoriert: {0} – mit aktiviertem JavaScript (Browser, rendernder Googlebot) ist das kein Tag, sondern Text",
+      "Tag inside <noscript> is ignored: {0} – with JavaScript enabled (browsers, rendering Googlebot) it is text, not a tag",
+    ],
+    canBody: [
+      "Canonical {0} steht im <body> statt im <head> und wird von Google ignoriert",
+      "Canonical {0} is in the <body> instead of the <head> and is ignored by Google",
+    ],
+    robBody: [
+      "Meta-Robots {0} steht im <body> statt im <head> – Google erwartet es im <head>, ob es im <body> wirkt, ist nicht dokumentiert",
+      "Meta robots {0} is in the <body> instead of the <head> – Google expects it in the <head>, whether it works in the <body> is not documented",
+    ],
+    bodyHint: [
+      "Hinweis zu <body>-Fundstellen: Häufige Ursache ist ein Element, das nicht in den <head> gehört (z. B. <img>, <iframe>, <div> oder Text). Es beendet den <head> beim Parsen vorzeitig, alle folgenden Tags landen im <body>.",
+      "Note on tags found in the <body>: A common cause is an element that does not belong in the <head> (e.g. <img>, <iframe>, <div> or text). It ends the <head> early during parsing, and all following tags end up in the <body>.",
+    ],
+    canNoHref: ["Canonical hat {0} und wird ignoriert", "Canonical has {0} and is ignored"],
+    canBadUrl: [
+      "Canonical hat keine gültige URL ({0}) und wird ignoriert",
+      "Canonical has an invalid URL ({0}) and is ignored",
+    ],
+    canNotHttp: [
+      "Canonical zeigt nicht auf eine http(s)-URL ({0}) und wird ignoriert",
+      "Canonical does not point to an http(s) URL ({0}) and is ignored",
+    ],
+    canFrag: [
+      "Canonical enthält ein Fragment (#…): {0}. Google ignoriert Fragmente, verglichen wird die URL ohne Fragment",
+      "Canonical contains a fragment (#…): {0}. Google ignores fragments, the URL is compared without the fragment",
+    ],
+    xrOther: [
+      "X-Robots-Tag: noindex gilt nur für {0}, nicht für Google{1}",
+      "X-Robots-Tag: noindex applies to {0} only, not to Google{1}",
+    ],
+    xrAmb: [
+      ". Nicht eindeutig: Der Browser fügt mehrere X-Robots-Tag-Header zu einem zusammen. Stammt das noindex nach „{0}:“ aus einem eigenen Header, gilt es auch für Google. Bitte die Header direkt prüfen (z. B. mit curl -I)",
+      ". Ambiguous: the browser merges multiple X-Robots-Tag headers into one. If the noindex after “{0}:” comes from a separate header, it also applies to Google. Please check the headers directly (e.g. with curl -I)",
+    ],
+    niMeta: ["Meta-Robots", "meta robots"],
+    whyTrk: ["Tracking-Parameter entfernt", "tracking parameters removed"],
+    whyCanon: [
+      "aufgerufene URL steht nicht im hreflang-Set, verwendet wird der Canonical der Seite",
+      "the requested URL is not in the hreflang set, the page's canonical is used instead",
+    ],
+    whyRedir: ["Start-URL {0} leitet beim Abruf weiter", "start URL {0} redirects when fetched"],
+    startUrl: ["Start-URL:", "Start URL:"],
+    checkedAs: ["Geprüft als:", "Checked as:"],
+    loadStart: [
+      "Lade Startseite (ausgeliefertes HTML) …",
+      "Loading start page (served HTML) …",
+    ],
+    flt: [
+      "Nur Fehlerhafte und nicht Prüfbare anzeigen",
+      "Show only pages with errors or not checkable",
+    ],
+    cpy: ["CSV in Zwischenablage", "Copy CSV to clipboard"],
+    dl: ["CSV herunterladen", "Download CSV"],
+    thLd: ["Laden", "Loading"],
+    footer: [
+      "Täglich automatisiert Änderungen an hreflang monitoren mit URL-Spy",
+      "Monitor hreflang changes automatically every day with URL-Spy",
+    ],
+    aborted: ["abgebrochen", "aborted"],
+    http: ["HTTP {0}{1}", "HTTP {0}{1}"],
+    http429: [
+      " (Rate-Limit, auch beim zweiten Versuch)",
+      " (rate limit, also on the second attempt)",
+    ],
+    coNote: [
+      "X-Robots-Tag und Link-Header nicht prüfbar: Bei Cross-Origin-Abrufen sind sie nur lesbar, wenn der Server sie per Access-Control-Expose-Headers freigibt",
+      "X-Robots-Tag and Link headers cannot be checked: for cross-origin requests they are only readable if the server exposes them via Access-Control-Expose-Headers",
+    ],
+    nonHtml: [
+      "Kein HTML ({0}): geprüft werden nur die HTTP-Header Link und X-Robots-Tag",
+      "Not HTML ({0}): only the HTTP headers Link and X-Robots-Tag are checked",
+    ],
+    timeout: ["Timeout nach {0} s", "Timeout after {0} s"],
+    eCors: [" (Cross-Origin, vermutlich CORS)", " (cross-origin, probably CORS)"],
+    eNet: [
+      " (Netzwerkfehler: z. B. Weiterleitung auf andere Domain/CORS, CSP oder Verbindungsproblem)",
+      " (network error: e.g. redirect to another domain/CORS, CSP or connection problem)",
+    ],
+    internal: ["Interner Fehler: {0}", "Internal error: {0}"],
+    domOnly: [
+      "Nur im DOM (per JavaScript ergänzt): hreflang {0}",
+      "Only in the DOM (added via JavaScript): hreflang {0}",
+    ],
+    htmlOnly: [
+      "Nur im ausgelieferten HTML (per JavaScript entfernt oder geändert): hreflang {0}",
+      "Only in the served HTML (removed or changed via JavaScript): hreflang {0}",
+    ],
+    canonDom: [
+      "Canonical im DOM ({0}) weicht vom ausgelieferten HTML ab ({1})",
+      "Canonical in the DOM ({0}) differs from the served HTML ({1})",
+    ],
+    niJsSet: ["noindex per JavaScript gesetzt", "noindex set via JavaScript"],
+    niJsDel: ["noindex per JavaScript entfernt", "noindex removed via JavaScript"],
+    tie: [
+      "Kein eindeutiger Mehrheitscode für diese URL (Gleichstand), angenommen: {0}",
+      "No clear majority code for this URL (tie), assumed: {0}",
+    ],
+    notCheckable: ["Seite nicht prüfbar: {0}", "Page not checkable: {0}"],
+    redir: [
+      "Leitet weiter auf {0}{1} – hreflang-Ziele sollten direkt mit 200 antworten",
+      "Redirects to {0}{1} – hreflang targets should respond with 200 directly",
+    ],
+    slashOnly: [
+      " (nur abschließender Slash ergänzt/entfernt)",
+      " (only the trailing slash was added/removed)",
+    ],
+    noindexSet: [
+      "noindex gesetzt ({0}) – Seite kann im hreflang-Cluster nicht ausgespielt werden",
+      "noindex set ({0}) – the page cannot be served as part of the hreflang cluster",
+    ],
+    multiCanon: ["Mehrere Canonicals: {0}", "Multiple canonicals: {0}"],
+    canonOther: [
+      "Canonical zeigt auf {0}{1} – hreflang sollte nur auf kanonische URLs verweisen",
+      "Canonical points to {0}{1} – hreflang should only reference canonical URLs",
+    ],
+    slashDiff: [
+      " (Abweichung nur beim abschließenden Slash)",
+      " (differs only in the trailing slash)",
+    ],
+    invCode: ["Ungültiger hreflang-Wert {0}: {1}", "Invalid hreflang value {0}: {1}"],
+    invCommon: [
+      "Ungültige hreflang-Werte, die auf allen Seiten vorkommen (Details in der Zusammenfassung oben)",
+      "Invalid hreflang values that appear on all pages (details in the summary above)",
+    ],
+    relUrl: [
+      "hreflang-URL nicht vollständig angegeben: {0} ({1}) – Google verlangt vollständige URLs inkl. https://",
+      "hreflang URL is not fully qualified: {0} ({1}) – Google requires fully qualified URLs including https://",
+    ],
+    dupEntry: [
+      "Doppelter Eintrag: hreflang {0} ({1}×) – unschädlich, aber überflüssig",
+      "Duplicate entry: hreflang {0} ({1}×) – harmless but redundant",
+    ],
+    noLinkHdr: [
+      "Keine hreflang-Angaben im HTTP-Link-Header",
+      "No hreflang annotations in the HTTP Link header",
+    ],
+    noTags: ["Keine gültigen hreflang-Tags im <head>{0}", "No valid hreflang tags in the <head>{0}"],
+    selfMissing: ["Selbstreferenz fehlt", "Self-reference missing"],
+    refMissing: ["Verweis fehlt: {0}{1}", "Missing reference: {0}{1}"],
+    onlyTwin: [
+      " – vorhanden ist nur {0} (abweichender Slash)",
+      " – only {0} is present (different trailing slash)",
+    ],
+    selfRef: ["Selbstreferenz", "Self-reference"],
+    codeDiff: ["{0}: Code {1}, im Cluster üblich {2}", "{0}: code {1}, the cluster uses {2}"],
+    outside: [
+      "Verweis auf URL außerhalb des Startseiten-Clusters: {0} ({1}){2}",
+      "Reference to a URL outside the start page's cluster: {0} ({1}){2}",
+    ],
+    inTwin: [
+      " – im Cluster steht {0} (abweichender Slash)",
+      " – the cluster contains {0} (different trailing slash)",
+    ],
+    multiUrl: ["Code {0} zeigt auf mehrere URLs: {1}", "Code {0} points to multiple URLs: {1}"],
+    stok: ["OK", "OK"],
+    stbad: ["Fehlerhaft", "Errors"],
+    sterr: ["Nicht prüfbar", "Not checkable"],
+    allOk: [
+      "Alle {0} Verweise korrekt (inkl. Selbstreferenz), indexierbar{1}",
+      "All {0} references correct (incl. self-reference), indexable{1}",
+    ],
+    selfCanon: [", Canonical auf sich selbst", ", self-referencing canonical"],
+    noCanon: [", kein Canonical", ", no canonical"],
+    csvH: [
+      "hreflang;URL;Rolle;Status;Probleme;Hinweise",
+      "hreflang;URL;Role;Status;Issues;Notes",
+    ],
+    csvDone: ["CSV erstellt.", "CSV created."],
+    copied: ["In die Zwischenablage kopiert.", "Copied to clipboard."],
+    noCopy: [
+      "Kopieren nicht möglich, bitte „CSV herunterladen“ nutzen.",
+      "Copying is not possible, please use “Download CSV”.",
+    ],
+    jsDiff: [
+      "Die Startseite verändert hreflang, Canonical oder Robots per JavaScript (Details bei der Startseite). Geprüft wird bei allen Seiten einheitlich das ausgelieferte HTML. Google kann per JavaScript gesetzte Tags beim Rendern verarbeiten, verlässlicher sind sie im HTML.",
+      "The start page changes hreflang, canonical or robots via JavaScript (details at the start page). All pages are checked uniformly from the served HTML. Google can process tags set via JavaScript when rendering, but they are more reliable in the HTML.",
+    ],
+    invAll: ["Ungültige hreflang-Werte auf allen Seiten:", "Invalid hreflang values on all pages:"],
+    count: [
+      "{0} Seiten im Cluster: {1} OK, {2} fehlerhaft, {3} nicht prüfbar.",
+      "{0} pages in the cluster: {1} OK, {2} with errors, {3} not checkable.",
+    ],
+    noXdef: [
+      "Kein x-default im Cluster (von Google empfohlen, aber nicht Pflicht).",
+      "No x-default in the cluster (recommended by Google, but not required).",
+    ],
+    explain: [
+      "Spalte hreflang = Code, den die Mehrheit der geladenen Seiten der URL zuordnet (jede Seite hat eine Stimme, +0,5 für die Selbstreferenz der URL, +0,25 für die Angabe der Startseite, die Startseite über sich selbst also 1,75; bleibt ein Gleichstand, steht ein Hinweis in der Zeile). Alle Seiten werden einheitlich aus dem ausgelieferten HTML gelesen (inkl. X-Robots-Tag-Header){0}. Abweichungen im DOM der Startseite stehen als Hinweis bei der Startseite. Abruf mit max. {1} gleichzeitigen Anfragen, bei HTTP 429 ein erneuter Versuch.",
+      "Column hreflang = the code the majority of loaded pages assigns to the URL (each page has one vote, +0.5 for the URL's self-reference, +0.25 for the start page's annotation, so the start page about itself counts 1.75; if a tie remains, the row shows a note). All pages are read uniformly from the served HTML (incl. X-Robots-Tag header){0}. Differences in the start page's DOM are shown as notes at the start page. Fetched with max. {1} concurrent requests, one retry on HTTP 429.",
+    ],
+    explDom: [
+      ", Ausnahme: Startseite aus dem DOM, weil ihr HTML nicht abrufbar war",
+      ", except the start page, read from the DOM because its HTML could not be fetched",
+    ],
+    domFallback: [
+      "Ausgeliefertes HTML der Startseite nicht abrufbar ({0}), geprüft wird ersatzweise das DOM",
+      "Served HTML of the start page could not be fetched ({0}), the DOM is checked instead",
+    ],
+    startRedir: [
+      "Die Start-URL {0} leitet beim Abruf weiter auf {1}. Da nur das Weiterleitungsziel im hreflang-Set steht, wird dieses als Startseite geprüft.",
+      "The start URL {0} redirects to {1} when fetched. Since only the redirect target is in the hreflang set, it is checked as the start page.",
+    ],
+    noCheck: ["Keine Prüfung möglich.", "No check possible."],
+    noTagsFound: [
+      "Keine gültigen hreflang-Tags im <head> gefunden.",
+      "No valid hreflang tags found in the <head>.",
+    ],
+    ldDom: ["aus DOM", "from DOM"],
+    ldRedir: ["Weiterleitung", "Redirect"],
+    ldOk: ["OK", "OK"],
+    ldWait: ["wartet …", "waiting …"],
+    ldLoad: ["lädt …", "loading …"],
+    ldRetry: ["429, neuer Versuch in {0} s …", "429, retrying in {0} s …"],
+    ldErr: ["Fehler", "Error"],
+    badHlUrl: ["Ungültige URL im hreflang-Tag", "Invalid URL in hreflang tag"],
+    loadN: ["Lade {0} Seiten …", "Loading {0} pages …"],
+    loadLeft: [
+      "Lade … noch {0} von {1} Seiten (max. {2} gleichzeitig)",
+      "Loading … {0} of {1} pages left (max. {2} at a time)",
+    ],
+  };
+
+  // Messages are stored as {k, a} and rendered in the current language only when shown,
+  // so the language can be switched after the check
+  const m = (k, ...a) => ({ k, a });
+  const R = (x) =>
+    x && x.k
+      ? D[x.k][lang === "de" ? 0 : 1].replace(/\{(\d)\}/g, (s, i) => R(x.a[i]))
+      : x == null
+        ? ""
+        : String(x);
+  const E = (t) => {
+    const e = new Error();
+    e.t = t;
+    return e;
+  };
+
   // Helpers: URL handling, text shortening, HTML escaping
   const isUrl = (u) => {
     try {
@@ -90,51 +403,29 @@
 
   // Validates one hreflang value. Returns an error message or null
   const badCode = (c) => {
-    if (c === "") return "leerer hreflang-Wert";
+    if (c === "") return m("emptyHl");
     const l = c.toLowerCase();
     if (l === "x-default") return null;
-    if (c.includes("_"))
-      return (
-        "Unterstrich statt Bindestrich (richtig wäre \u201e" + c.replace(/_/g, "-") + "\u201c)"
-      );
+    if (c.includes("_")) return m("underscore", m("q", c.replace(/_/g, "-")));
     const p = l.split("-");
     const lg = p[0];
     if (!L1.has(lg))
       return HINT[lg]
-        ? "\u201e" +
-            lg +
-            "\u201c ist kein Sprachcode (gemeint ist vermutlich \u201e" +
-            HINT[lg] +
-            "\u201c)"
+        ? m("hintLang", m("q", lg), m("q", HINT[lg]))
         : R2.has(lg)
-          ? "\u201e" +
-            lg +
-            "\u201c ist ein Länder-, kein Sprachcode – hreflang beginnt immer mit der Sprache, z. B. de-" +
-            lg.toUpperCase()
-          : "\u201e" + lg + "\u201c ist kein ISO-639-1-Sprachcode";
+          ? m("countryCode", m("q", lg), lg.toUpperCase())
+          : m("notLang", m("q", lg));
     let r = p.slice(1);
     if (r.length && /^[a-z]{4}$/.test(r[0])) {
-      if (!S4.has(r[0]))
-        return (
-          "\u201e" +
-          r[0][0].toUpperCase() +
-          r[0].slice(1) +
-          "\u201c ist kein ISO-15924-Schriftcode (z. B. Hant, Hans, Latn, Cyrl)"
-        );
+      if (!S4.has(r[0])) return m("notScript", m("q", r[0][0].toUpperCase() + r[0].slice(1)));
       r = r.slice(1);
     }
-    if (r.length > 1)
-      return "zu viele Bestandteile (erlaubt: Sprache, optional Schrift und Region)";
+    if (r.length > 1) return m("tooMany");
     if (r.length && !R2.has(r[0]))
-      return (
-        "\u201e" +
-        r[0].toUpperCase() +
-        "\u201c ist kein ISO-3166-1-Alpha-2-Regionscode" +
-        (r[0] === "uk"
-          ? " (reservierter Code ohne Wirkung, für Großbritannien richtig: GB)"
-          : /^\d{3}$/.test(r[0])
-            ? " (numerische Regionen unterstützt Google nicht, die Doku nennt es-419 ausdrücklich als Beispiel)"
-            : "")
+      return m(
+        "notRegion",
+        m("q", r[0].toUpperCase()),
+        r[0] === "uk" ? m("regUk") : /^\d{3}$/.test(r[0]) ? m("regNum") : "",
       );
     return null;
   };
@@ -155,14 +446,14 @@
     (v || "")
       .split(/,(?=\s*<)/)
       .map((x) => {
-        const m = /^\s*<([^>]*)>(.*)$/.exec(x);
-        if (!m) return null;
+        const mt = /^\s*<([^>]*)>(.*)$/.exec(x);
+        if (!mt) return null;
         const pr = {};
-        m[2].split(";").forEach((q) => {
+        mt[2].split(";").forEach((q) => {
           const kv = /^\s*([a-z-]+)\s*=\s*"?([^"]*)"?\s*$/i.exec(q);
           if (kv) pr[kv[1].toLowerCase()] = kv[2];
         });
-        return { href: m[1], rel: (pr.rel || "").toLowerCase().split(/\s+/), hl: pr.hreflang };
+        return { href: mt[1], rel: (pr.rel || "").toLowerCase().split(/\s+/), hl: pr.hreflang };
       })
       .filter(Boolean);
 
@@ -174,13 +465,13 @@
       pos = 0;
     (v || "").split(/,(?!\s*\d{1,2}[\s-][a-z]{3}[\s-]\d{2,4})/i).forEach((t) => {
       t = t.trim();
-      const m = /^([a-z0-9_.-]+)\s*:\s*(.*)$/i.exec(t);
+      const mt = /^([a-z0-9_.-]+)\s*:\s*(.*)$/i.exec(t);
       if (
-        m &&
-        !/^(unavailable_after|max-snippet|max-image-preview|max-video-preview)$/i.test(m[1])
+        mt &&
+        !/^(unavailable_after|max-snippet|max-image-preview|max-video-preview)$/i.test(mt[1])
       ) {
-        ua = m[1].toLowerCase();
-        t = m[2].trim();
+        ua = mt[1].toLowerCase();
+        t = mt[2].trim();
         pos = 0;
       } else pos++;
       if (/^(noindex|none)$/i.test(t)) {
@@ -203,58 +494,24 @@
         const lang = code.toLowerCase();
         const h = el.getAttribute("href");
         if (!inHead(el)) {
-          if (bad)
-            bad.push(
-              "hreflang-Tag " +
-                lang +
-                (h ? " (" + short(h.trim()) + ")" : "") +
-                " steht im <body> statt im <head> und wird von Google ignoriert",
-            );
+          if (bad) bad.push(m("hlBody", lang, h ? " (" + short(h.trim()) + ")" : ""));
           return null;
         }
         if (h === null || !h.trim()) {
-          if (bad)
-            bad.push(
-              "hreflang-Tag " +
-                lang +
-                " hat " +
-                (h === null ? "kein href-Attribut" : "ein leeres href") +
-                " und wird ignoriert",
-            );
+          if (bad) bad.push(m("hlNoHref", lang, m(h === null ? "noHref" : "emptyHref")));
           return null;
         }
         let pr = "";
         if (badUrl(h, base)) {
-          if (bad)
-            bad.push(
-              "hreflang-Tag " +
-                lang +
-                " hat keine gültige URL (" +
-                short(h.trim()) +
-                ") und wird ignoriert",
-            );
+          if (bad) bad.push(m("hlBadUrl", lang, short(h.trim())));
           return null;
         }
         pr = new URL(h, base || location.href).protocol;
         if (!/^https?:$/.test(pr)) {
-          if (bad)
-            bad.push(
-              "hreflang-Tag " +
-                lang +
-                " zeigt nicht auf eine http(s)-URL (" +
-                short(h.trim()) +
-                ") und wird ignoriert",
-            );
+          if (bad) bad.push(m("hlNotHttp", lang, short(h.trim())));
           return null;
         }
-        if (notes && h.includes("#"))
-          notes.push(
-            "hreflang-Tag " +
-              lang +
-              " enthält ein Fragment (#…): " +
-              short(h.trim()) +
-              ". Google ignoriert Fragmente, verglichen wird die URL ohne Fragment",
-          );
+        if (notes && h.includes("#")) notes.push(m("hlFrag", lang, short(h.trim())));
         return {
           lang,
           code,
@@ -282,36 +539,20 @@
               x,
             ),
           )
-          .forEach((x) =>
-            bad.push(
-              "Tag in <noscript> wird ignoriert: " +
-                short(x) +
-                " – mit aktiviertem JavaScript (Browser, rendernder Googlebot) ist das kein Tag, sondern Text",
-            ),
-          ),
+          .forEach((x) => bad.push(m("noscript", short(x)))),
       );
       const NI = /noindex|\bnone\b/;
       const metas = [
         ...root.querySelectorAll('meta[name="robots" i],meta[name="googlebot" i]'),
-      ].map((m) => ({ h: inHead(m), c: (m.getAttribute("content") || "").toLowerCase() }));
+      ].map((el) => ({ h: inHead(el), c: (el.getAttribute("content") || "").toLowerCase() }));
       const cl = [...root.querySelectorAll('link[rel~="canonical" i]')];
       alts = parse(root, base, bad, notes);
       cl.filter((el) => !inHead(el)).forEach((el) =>
-        bad.push(
-          "Canonical " +
-            short((el.getAttribute("href") || "").trim()) +
-            " steht im <body> statt im <head> und wird von Google ignoriert",
-        ),
+        bad.push(m("canBody", short((el.getAttribute("href") || "").trim()))),
       );
       metas
-        .filter((m) => !m.h && NI.test(m.c))
-        .forEach((m) =>
-          bad.push(
-            "Meta-Robots \u201e" +
-              short(m.c) +
-              "\u201c steht im <body> statt im <head> – Google erwartet es im <head>, ob es im <body> wirkt, ist nicht dokumentiert",
-          ),
-        );
+        .filter((x) => !x.h && NI.test(x.c))
+        .forEach((x) => bad.push(m("robBody", m("q", short(x.c)))));
       if (
         [
           ...root.querySelectorAll(
@@ -319,10 +560,8 @@
           ),
         ].some((el) => !inHead(el))
       )
-        bad.push(
-          "Hinweis zu <body>-Fundstellen: Häufige Ursache ist ein Element, das nicht in den <head> gehört (z. B. <img>, <iframe>, <div> oder Text). Es beendet den <head> beim Parsen vorzeitig, alle folgenden Tags landen im <body>.",
-        );
-      metaNi = metas.some((m) => m.h && NI.test(m.c));
+        bad.push(m("bodyHint"));
+      metaNi = metas.some((x) => x.h && NI.test(x.c));
       canonH = [
         ...new Set(
           cl
@@ -330,33 +569,18 @@
             .map((el) => {
               const h = el.getAttribute("href");
               if (h === null || !h.trim()) {
-                bad.push(
-                  "Canonical hat " +
-                    (h === null ? "kein href-Attribut" : "ein leeres href") +
-                    " und wird ignoriert",
-                );
+                bad.push(m("canNoHref", m(h === null ? "noHref" : "emptyHref")));
                 return null;
               }
               if (badUrl(h, base)) {
-                bad.push(
-                  "Canonical hat keine gültige URL (" + short(h.trim()) + ") und wird ignoriert",
-                );
+                bad.push(m("canBadUrl", short(h.trim())));
                 return null;
               }
               if (!isHttp(norm(h, base))) {
-                bad.push(
-                  "Canonical zeigt nicht auf eine http(s)-URL (" +
-                    short(h.trim()) +
-                    ") und wird ignoriert",
-                );
+                bad.push(m("canNotHttp", short(h.trim())));
                 return null;
               }
-              if (h.includes("#"))
-                notes.push(
-                  "Canonical enthält ein Fragment (#…): " +
-                    short(h.trim()) +
-                    ". Google ignoriert Fragmente, verglichen wird die URL ohne Fragment",
-                );
+              if (h.includes("#")) notes.push(m("canFrag", short(h.trim())));
               return norm(h, base);
             })
             .filter(Boolean),
@@ -378,18 +602,7 @@
       if (e.rel.includes("canonical") && !canon.includes(h)) canon.push(h);
     });
     const xg = xrob(xr);
-    xg.other.forEach((b) =>
-      notes.push(
-        "X-Robots-Tag: noindex gilt nur für " +
-          b +
-          ", nicht für Google" +
-          (xg.amb.includes(b)
-            ? ". Nicht eindeutig: Der Browser fügt mehrere X-Robots-Tag-Header zu einem zusammen. Stammt das noindex nach „" +
-              b +
-              ":“ aus einem eigenen Header, gilt es auch für Google. Bitte die Header direkt prüfen (z. B. mit curl -I)"
-            : ""),
-      ),
-    );
+    xg.other.forEach((b) => notes.push(m("xrOther", b, xg.amb.includes(b) ? m("xrAmb", b) : "")));
     return {
       bad,
       notes,
@@ -397,7 +610,7 @@
       metaNi,
       canonH,
       canon,
-      noindex: metaNi ? "Meta-Robots" : xg.google ? "X-Robots-Tag" : null,
+      noindex: metaNi ? m("niMeta") : xg.google ? "X-Robots-Tag" : null,
       error: null,
       redirect: null,
     };
@@ -443,43 +656,83 @@
   const inAlts = (u) => dom.alts.some((a) => a.href === u);
   const headCanon = dom.canon[0];
 
-  // Determine the start URL: as called, without tracking parameters, or the canonical
-  let here = loc,
-    hereWhy = "";
+  // Determine the start URL: as called, without tracking parameters, or the canonical.
+  // why = reasons (messages) why the checked URL differs from the called one
+  let here = loc;
+  const why = [];
   if (!inAlts(loc)) {
     const s1 = strip(loc);
     if (s1 !== loc && inAlts(s1)) {
       here = s1;
-      hereWhy = "Tracking-Parameter entfernt";
+      why.push(m("whyTrk"));
     } else if (headCanon && headCanon !== loc && inAlts(headCanon)) {
       here = headCanon;
-      hereWhy =
-        "aufgerufene URL steht nicht im hreflang-Set, verwendet wird der Canonical der Seite";
+      why.push(m("whyCanon"));
     }
   }
 
   // Result tab. Must open synchronously on click, otherwise pop-up blockers stop it
   const win = window.open("", "_blank");
   if (!win) {
-    alert("Pop-up wurde blockiert.");
+    alert(R(m("popup")));
     return;
   }
   win.document.write(
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>hreflang Cluster Check</title><style>body{font-family:sans-serif;padding:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px;vertical-align:top;overflow-wrap:anywhere}#tools{margin:8px 0;display:none}#tools button{margin-left:8px}.hide{display:none}th{background:#f4f4f4}ul{margin:0;padding-left:18px}.ok{background:#e6f4ea}.bad{background:#fce8e6}.err{background:#fff4e5}</style></head><body><h2>hreflang Cluster Check</h2><p>Start-URL: ' +
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>hreflang Cluster Check</title><style>body{font-family:sans-serif;padding:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px;vertical-align:top;overflow-wrap:anywhere}#tools{margin:8px 0;display:none}#tools button{margin-left:8px}.hide{display:none}th{background:#f4f4f4}ul{margin:0;padding-left:18px}.ok{background:#e6f4ea}.bad{background:#fce8e6}.err{background:#fff4e5}#lng{float:right}#lng button{margin-left:4px;cursor:pointer}#lng button[disabled]{font-weight:bold;cursor:default}</style></head><body><div id="lng"><button id="l-de" lang="de">DE</button><button id="l-en" lang="en">EN</button></div><h2>hreflang Cluster Check</h2><p><span id="t-su"></span> ' +
       esc(loc) +
-      '</p><div id="as">' +
-      (here !== loc
-        ? "<p><strong>Geprüft als: " + esc(here) + "</strong> (" + esc(hereWhy) + ")</p>"
-        : "") +
-      '</div><div id="sum">Lade Startseite (ausgeliefertes HTML) …</div><div id="tools"><label><input type="checkbox" id="flt"> Nur Fehlerhafte und nicht Prüfbare anzeigen</label><button id="cpy">CSV in Zwischenablage</button><button id="dl">CSV herunterladen</button> <span id="msg"></span></div><table><thead><tr><th>hreflang</th><th>URL</th><th>Laden</th><th>Status</th><th>Details</th></tr></thead><tbody id="tb"></tbody></table><p><a href="https://url-spy.com/" target="_blank" rel="noopener">Täglich automatisiert Änderungen an hreflang monitoren mit URL-Spy</a></p></body></html>',
+      '</p><div id="as"></div><div id="sum"></div><div id="tools"><label><input type="checkbox" id="flt"> <span id="t-flt"></span></label><button id="cpy"></button><button id="dl"></button> <span id="msg"></span></div><table><thead><tr><th>hreflang</th><th>URL</th><th id="t-ld"></th><th>Status</th><th>Details</th></tr></thead><tbody id="tb"></tbody></table><p><a id="t-ft" href="https://url-spy.com/" target="_blank" rel="noopener"></a></p></body></html>',
   );
   win.document.close();
   const $ = (id) => win.document.getElementById(id);
-  const sum = (h) => {
-    const s = $("sum");
-    if (s) s.innerHTML = h;
+
+  // Language-dependent parts of the result page: every element is registered with a
+  // function that returns its HTML, so a language switch can render all of them again
+  const views = new Map();
+  const show = (id, f) => {
+    views.set(id, f);
+    const e = $(id);
+    if (e) e.innerHTML = f();
   };
-  const list = (a) => "<ul>" + a.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
+  const showM = (id, x) => show(id, () => esc(R(x)));
+  const list = (a) => "<ul>" + a.map((t) => "<li>" + esc(R(t)) + "</li>").join("") + "</ul>";
+  const sum = (f) => show("sum", f);
+  const setLang = (l) => {
+    lang = l;
+    win.document.documentElement.lang = l;
+    ["de", "en"].forEach((x) => {
+      const b = $("l-" + x);
+      if (b) b.disabled = x === l;
+    });
+    views.forEach((f, id) => {
+      const e = $(id);
+      if (e) e.innerHTML = f();
+    });
+  };
+  ["de", "en"].forEach((x) => {
+    const b = $("l-" + x);
+    if (b) b.addEventListener("click", () => setLang(x));
+  });
+  [
+    ["t-su", "startUrl"],
+    ["t-flt", "flt"],
+    ["cpy", "cpy"],
+    ["dl", "dl"],
+    ["t-ld", "thLd"],
+    ["t-ft", "footer"],
+  ].forEach((v) => showM(v[0], m(v[1])));
+  const asView = () =>
+    here !== loc
+      ? "<p><strong>" +
+        esc(R(m("checkedAs"))) +
+        " " +
+        esc(here) +
+        "</strong> (" +
+        esc(why.map(R).join("; ")) +
+        ")</p>"
+      : "";
+  show("as", asView);
+  showM("sum", m("loadStart"));
+  setLang(lang);
 
   // Abort everything when the result tab is closed
   let stopped = false;
@@ -504,7 +757,7 @@
         notes: [],
         noindex: null,
         redirect: null,
-        error: "abgebrochen",
+        error: m("aborted"),
       });
     const ac = new AbortController();
     acs.add(ac);
@@ -518,21 +771,13 @@
           if (onRetry) onRetry(w);
           return sleep(w * 1000).then(() => load(u, 1));
         }
-        if (!r.ok)
-          throw new Error(
-            "HTTP " +
-              r.status +
-              (r.status === 429 ? " (Rate-Limit, auch beim zweiten Versuch)" : ""),
-          );
+        if (!r.ok) throw E(m("http", r.status, r.status === 429 ? m("http429") : ""));
         const fin0 = norm(r.url),
           ct = (r.headers.get("content-type") || "").toLowerCase(),
           xr = r.headers.get("x-robots-tag"),
           lh = r.headers.get("link");
         const coNote = (p) => {
-          if (cross(r.url))
-            p.notes.push(
-              "X-Robots-Tag und Link-Header nicht prüfbar: Bei Cross-Origin-Abrufen sind sie nur lesbar, wenn der Server sie per Access-Control-Expose-Headers freigibt",
-            );
+          if (cross(r.url)) p.notes.push(m("coNote"));
           return p;
         };
         if (ct && !/text\/html|application\/xhtml\+xml/.test(ct)) {
@@ -541,11 +786,7 @@
           } catch (e) {}
           const p = info(null, r.url, xr, [], lh);
           p.nonHtml = ct.split(";")[0].trim();
-          p.notes.push(
-            "Kein HTML (" +
-              p.nonHtml +
-              "): geprüft werden nur die HTTP-Header Link und X-Robots-Tag",
-          );
+          p.notes.push(m("nonHtml", p.nonHtml));
           p.redirect = r.redirected && fin0 !== u ? fin0 : null;
           return coNote(p);
         }
@@ -564,8 +805,8 @@
                 ">",
               "gi",
             ),
-            (m, t, inner) => {
-              if (inner === undefined) return m;
+            (mt, t, inner) => {
+              if (inner === undefined) return mt;
               ns.push(inner);
               return "<noscript></noscript>";
             },
@@ -580,13 +821,11 @@
         canon: [],
         notes: [],
         noindex: null,
-        error:
-          (e.name === "AbortError" ? "Timeout nach " + TO / 1000 + " s" : e.message) +
-          (e instanceof TypeError
-            ? cross(u)
-              ? " (Cross-Origin, vermutlich CORS)"
-              : " (Netzwerkfehler: z. B. Weiterleitung auf andere Domain/CORS, CSP oder Verbindungsproblem)"
-            : ""),
+        error: m(
+          "cat",
+          e.t || (e.name === "AbortError" ? m("timeout", TO / 1000) : e.message),
+          e instanceof TypeError ? m(cross(u) ? "eCors" : "eNet") : "",
+        ),
         redirect: null,
       }))
       .finally(() => {
@@ -601,13 +840,13 @@
     jsDiff = false,
     startDom = false;
   const pages = new Map();
-  const cap = (a, pre) =>
+  const cap = (a, k) =>
     a.length > 5
       ? a
           .slice(0, 3)
-          .map((x) => pre + x)
-          .concat(["… und " + (a.length - 3) + " weitere"])
-      : a.map((x) => pre + x);
+          .map((x) => m(k, x))
+          .concat([m("more", a.length - 3)])
+      : a.map((x) => m(k, x));
 
   // Differences between live DOM and served HTML of the start page
   const diff = (d, r) => {
@@ -617,23 +856,16 @@
     const n = [].concat(
       cap(
         dk.filter((x) => !rk.includes(x)),
-        "Nur im DOM (per JavaScript ergänzt): hreflang ",
+        "domOnly",
       ),
       cap(
         rk.filter((x) => !dk.includes(x)),
-        "Nur im ausgelieferten HTML (per JavaScript entfernt oder geändert): hreflang ",
+        "htmlOnly",
       ),
     );
     if (d.canonH.join(" ") !== r.canonH.join(" "))
-      n.push(
-        "Canonical im DOM (" +
-          (d.canonH.join(", ") || "keiner") +
-          ") weicht vom ausgelieferten HTML ab (" +
-          (r.canonH.join(", ") || "keiner") +
-          ")",
-      );
-    if (d.metaNi !== r.metaNi)
-      n.push("noindex per JavaScript " + (d.metaNi ? "gesetzt" : "entfernt"));
+      n.push(m("canonDom", d.canonH.join(", ") || m("none"), r.canonH.join(", ") || m("none")));
+    if (d.metaNi !== r.metaNi) n.push(m(d.metaNi ? "niJsSet" : "niJsDel"));
     return n;
   };
 
@@ -690,61 +922,34 @@
       const iss = [];
       let st,
         nts = [];
-      if (tie.has(u))
-        nts.push(
-          "Kein eindeutiger Mehrheitscode für diese URL (Gleichstand), angenommen: " +
-            exp.get(u).join(", "),
-        );
+      if (tie.has(u)) nts.push(m("tie", exp.get(u).join(", ")));
       const cd = $("cd" + i);
       if (cd) cd.textContent = exp.get(u).join(", ") || "–";
       if (p.error) {
         st = "err";
-        iss.push("Seite nicht prüfbar: " + p.error);
+        iss.push(m("notCheckable", p.error));
       } else {
         if (p.redirect)
-          iss.push(
-            "Leitet weiter auf " +
-              p.redirect +
-              (twin(p.redirect, u) ? " (nur abschließender Slash ergänzt/entfernt)" : "") +
-              " – hreflang-Ziele sollten direkt mit 200 antworten",
-          );
+          iss.push(m("redir", p.redirect, twin(p.redirect, u) ? m("slashOnly") : ""));
         (p.bad || []).forEach((b) => iss.push(b));
-        if (p.noindex)
-          iss.push(
-            "noindex gesetzt (" +
-              p.noindex +
-              ") – Seite kann im hreflang-Cluster nicht ausgespielt werden",
-          );
-        if (p.canon.length > 1) iss.push("Mehrere Canonicals: " + p.canon.join(", "));
+        if (p.noindex) iss.push(m("noindexSet", p.noindex));
+        if (p.canon.length > 1) iss.push(m("multiCanon", p.canon.join(", ")));
         else if (p.canon.length === 1 && p.canon[0] !== u)
-          iss.push(
-            "Canonical zeigt auf " +
-              p.canon[0] +
-              (twin(p.canon[0], u) ? " (Abweichung nur beim abschließenden Slash)" : "") +
-              " – hreflang sollte nur auf kanonische URLs verweisen",
-          );
+          iss.push(m("canonOther", p.canon[0], twin(p.canon[0], u) ? m("slashDiff") : ""));
         nts = nts.concat(p.notes || []);
         const inv = invOf(p);
         Object.keys(inv)
           .filter((k) => !common.includes(k.toLowerCase()))
-          .forEach((k) => iss.push("Ungültiger hreflang-Wert \u201e" + k + "\u201c: " + inv[k]));
+          .forEach((k) => iss.push(m("invCode", m("q", k), inv[k])));
         if (Object.keys(inv).some((k) => common.includes(k.toLowerCase())))
-          iss.push(
-            "Ungültige hreflang-Werte, die auf allen Seiten vorkommen (Details in der Zusammenfassung oben)",
-          );
+          iss.push(m("invCommon"));
         const seenR = {};
         p.alts
           .filter((a) => a.relHref)
           .forEach((a) => {
             if (seenR[a.relHref]) return;
             seenR[a.relHref] = 1;
-            iss.push(
-              "hreflang-URL nicht vollständig angegeben: \u201e" +
-                a.relHref +
-                "\u201c (" +
-                a.code +
-                ") – Google verlangt vollständige URLs inkl. https://",
-            );
+            iss.push(m("relUrl", m("q", a.relHref), a.code));
           });
         const dup = {};
         p.alts.forEach((a) => {
@@ -752,33 +957,25 @@
           dup[k] = (dup[k] || 0) + 1;
         });
         Object.keys(dup).forEach((k) => {
-          if (dup[k] > 1)
-            nts.push(
-              "Doppelter Eintrag: hreflang " +
-                k +
-                " (" +
-                dup[k] +
-                "×) – unschädlich, aber überflüssig",
-            );
+          if (dup[k] > 1) nts.push(m("dupEntry", k, dup[k]));
         });
         if (!p.alts.length)
-          iss.push(
-            p.nonHtml
-              ? "Keine hreflang-Angaben im HTTP-Link-Header"
-              : "Keine gültigen hreflang-Tags im <head>" + (p.fromDom ? " (DOM)" : ""),
-          );
+          iss.push(p.nonHtml ? m("noLinkHdr") : m("noTags", p.fromDom ? " (DOM)" : ""));
         else {
           cluster.forEach((o) => {
             const got = codesIn(p.alts, o);
             const want = exp.get(o);
-            const lbl = o === u ? "Selbstreferenz" : o;
+            const lbl = o === u ? m("selfRef") : o;
             if (!got.length) {
               const tw = p.alts.find((a) => twin(a.href, o));
               iss.push(
-                (o === u
-                  ? "Selbstreferenz fehlt"
-                  : "Verweis fehlt: " + o + (want.length ? " (" + want.join(", ") + ")" : "")) +
-                  (tw ? " – vorhanden ist nur " + tw.href + " (abweichender Slash)" : ""),
+                m(
+                  "cat",
+                  o === u
+                    ? m("selfMissing")
+                    : m("refMissing", o, want.length ? " (" + want.join(", ") + ")" : ""),
+                  tw ? m("onlyTwin", tw.href) : "",
+                ),
               );
               return;
             }
@@ -786,28 +983,20 @@
             const miss = want.filter((c) => !got.includes(c)),
               extra = got.filter((c) => !want.includes(c));
             if (miss.length || extra.length)
-              iss.push(lbl + ": Code " + got.join(", ") + ", im Cluster üblich " + want.join(", "));
+              iss.push(m("codeDiff", lbl, got.join(", "), want.join(", ")));
           });
           p.alts
             .filter((a) => !cluster.includes(a.href))
             .forEach((a) => {
               const tw = cluster.find((c) => twin(c, a.href));
-              iss.push(
-                "Verweis auf URL außerhalb des Startseiten-Clusters: " +
-                  a.href +
-                  " (" +
-                  a.lang +
-                  ")" +
-                  (tw ? " – im Cluster steht " + tw + " (abweichender Slash)" : ""),
-              );
+              iss.push(m("outside", a.href, a.lang, tw ? m("inTwin", tw) : ""));
             });
           const byLang = {};
           p.alts.forEach((a) => {
             (byLang[a.lang] = byLang[a.lang] || new Set()).add(a.href);
           });
           Object.keys(byLang).forEach((l) => {
-            if (byLang[l].size > 1)
-              iss.push("Code " + l + " zeigt auf mehrere URLs: " + [...byLang[l]].join(", "));
+            if (byLang[l].size > 1) iss.push(m("multiUrl", l, [...byLang[l]].join(", ")));
           });
         }
         st = iss.length ? "bad" : "ok";
@@ -817,24 +1006,20 @@
         exp.get(u).join(", "),
         u,
         u === here ? "Start" : "",
-        { ok: "OK", bad: "Fehlerhaft", err: "Nicht prüfbar" }[st],
-        iss.join(" | "),
-        nts.join(" | "),
+        m("st" + st),
+        iss,
+        nts,
       ]);
-      const row = $("row" + i),
-        s = $("st" + i),
-        d = $("dt" + i);
+      const row = $("row" + i);
       if (row) row.className = st;
-      if (s) s.textContent = { ok: "OK", bad: "Fehlerhaft", err: "Nicht prüfbar" }[st];
-      if (d)
-        d.innerHTML =
-          (iss.length
-            ? list(iss)
-            : "Alle " +
-              cluster.length +
-              " Verweise korrekt (inkl. Selbstreferenz), indexierbar" +
-              (p.canon.length ? ", Canonical auf sich selbst" : ", kein Canonical")) +
-          (nts.length ? list(nts.map((x) => "Hinweis: " + x)) : "");
+      showM("st" + i, m("st" + st));
+      const allOk = m("allOk", cluster.length, m(p.canon.length ? "selfCanon" : "noCanon"));
+      show(
+        "dt" + i,
+        () =>
+          (iss.length ? list(iss) : esc(R(allOk))) +
+          (nts.length ? list(nts.map((x) => m("note", x))) : ""),
+      );
     });
     clearInterval(watch);
     const tl = $("tools");
@@ -847,14 +1032,13 @@
       };
       const csv = () =>
         "\ufeff" +
-        [["hreflang", "URL", "Rolle", "Status", "Probleme", "Hinweise"]]
-          .concat(rowsData)
+        [R(m("csvH")).split(";")]
+          .concat(
+            rowsData.map((r) => r.map((x) => (Array.isArray(x) ? x.map(R).join(" | ") : R(x)))),
+          )
           .map((r) => r.map(csvq).join(";"))
           .join("\r\n");
-      const msg = (t) => {
-        const m = $("msg");
-        if (m) m.textContent = t;
-      };
+      const msg = (k) => showM("msg", m(k));
       $("flt").addEventListener("change", (e) => {
         cluster.forEach((u, i) => {
           const r = $("row" + i);
@@ -865,14 +1049,14 @@
       $("dl").addEventListener("click", () => {
         const a = win.document.createElement("a");
         a.href = win.URL.createObjectURL(new win.Blob([csv()], { type: "text/csv;charset=utf-8" }));
-        a.download = "hreflang-check-" + (location.hostname || "seite") + ".csv";
+        a.download = "hreflang-check-" + (location.hostname || "page") + ".csv";
         win.document.body.appendChild(a);
         a.click();
         setTimeout(() => {
           win.URL.revokeObjectURL(a.href);
           a.remove();
         }, 1000);
-        msg("CSV erstellt.");
+        msg("csvDone");
       });
       $("cpy").addEventListener("click", () => {
         const t = csv().slice(1);
@@ -886,51 +1070,38 @@
             ok = win.document.execCommand("copy");
           } catch (e) {}
           ta.remove();
-          msg(
-            ok
-              ? "In die Zwischenablage kopiert."
-              : "Kopieren nicht möglich, bitte „CSV herunterladen“ nutzen.",
-          );
+          msg(ok ? "copied" : "noCopy");
         };
         if (win.navigator.clipboard && win.isSecureContext)
-          win.navigator.clipboard
-            .writeText(t)
-            .then(() => msg("In die Zwischenablage kopiert."), fb);
+          win.navigator.clipboard.writeText(t).then(() => msg("copied"), fb);
         else fb();
       });
     }
     const hasX = [...exp.values()].some((c) => c.includes("x-default"));
     sum(
-      (jsDiff
-        ? '<p class="err" style="padding:6px 8px">Die Startseite verändert hreflang, Canonical oder Robots per JavaScript (Details bei der Startseite). Geprüft wird bei allen Seiten einheitlich das ausgelieferte HTML. Google kann per JavaScript gesetzte Tags beim Rendern verarbeiten, verlässlicher sind sie im HTML.</p>'
-        : "") +
+      () =>
+        (jsDiff
+          ? '<p class="err" style="padding:6px 8px">' + esc(R(m("jsDiff"))) + "</p>"
+          : "") +
         (common.length
-          ? '<div class="bad" style="padding:6px 8px;margin-bottom:8px"><strong>Ungültige hreflang-Werte auf allen Seiten:</strong>' +
+          ? '<div class="bad" style="padding:6px 8px;margin-bottom:8px"><strong>' +
+            esc(R(m("invAll"))) +
+            "</strong>" +
             list(
               common.map(
                 (k) =>
-                  whyAll[k].ks.map((c) => "\u201e" + c + "\u201c").join(" / ") + ": " + whyAll[k].w,
+                  whyAll[k].ks.map((c) => R(m("q", c))).join(" / ") + ": " + R(whyAll[k].w),
               ),
             ) +
             "</div>"
           : "") +
         "<p><strong>" +
-        cluster.length +
-        " Seiten im Cluster: " +
-        cnt.ok +
-        " OK, " +
-        cnt.bad +
-        " fehlerhaft, " +
-        cnt.err +
-        " nicht prüfbar.</strong></p>" +
-        (hasX
-          ? ""
-          : '<p class="err" style="padding:6px 8px">Kein x-default im Cluster (von Google empfohlen, aber nicht Pflicht).</p>') +
-        '<p style="color:#666;font-size:12px">Spalte hreflang = Code, den die Mehrheit der geladenen Seiten der URL zuordnet (jede Seite hat eine Stimme, +0,5 für die Selbstreferenz der URL, +0,25 für die Angabe der Startseite, die Startseite über sich selbst also 1,75; bleibt ein Gleichstand, steht ein Hinweis in der Zeile). Alle Seiten werden einheitlich aus dem ausgelieferten HTML gelesen (inkl. X-Robots-Tag-Header)' +
-        (startDom ? ", Ausnahme: Startseite aus dem DOM, weil ihr HTML nicht abrufbar war" : "") +
-        ". Abweichungen im DOM der Startseite stehen als Hinweis bei der Startseite. Abruf mit max. " +
-        MAXP +
-        " gleichzeitigen Anfragen, bei HTTP 429 ein erneuter Versuch.</p>",
+        esc(R(m("count", cluster.length, cnt.ok, cnt.bad, cnt.err))) +
+        "</strong></p>" +
+        (hasX ? "" : '<p class="err" style="padding:6px 8px">' + esc(R(m("noXdef"))) + "</p>") +
+        '<p style="color:#666;font-size:12px">' +
+        esc(R(m("explain", startDom ? m("explDom") : "", MAXP))) +
+        "</p>",
     );
   };
 
@@ -943,7 +1114,7 @@
         notes: [],
         noindex: null,
         redirect: null,
-        error: "Interner Fehler: " + ((e && e.message) || e),
+        error: m("internal", (e && e.message) || e),
       }))
       .then((sp) => {
         if (stopped || win.closed) {
@@ -953,11 +1124,7 @@
         let start = sp;
         if (sp.error) {
           start = dom;
-          start.notes = [
-            "Ausgeliefertes HTML der Startseite nicht abrufbar (" +
-              sp.error +
-              "), geprüft wird ersatzweise das DOM",
-          ].concat(dom.notes || []);
+          start.notes = [m("domFallback", sp.error)].concat(dom.notes || []);
           startDom = true;
         } else {
           const dn = diff(dom, sp);
@@ -971,35 +1138,29 @@
           !startAlts.some((a) => a.href === here) &&
           startAlts.some((a) => a.href === sp.redirect)
         ) {
-          start.notes.unshift(
-            "Die Start-URL " +
-              here +
-              " leitet beim Abruf weiter auf " +
-              sp.redirect +
-              ". Da nur das Weiterleitungsziel im hreflang-Set steht, wird dieses als Startseite geprüft.",
-          );
-          hereWhy =
-            (hereWhy ? hereWhy + "; " : "") + "Start-URL " + here + " leitet beim Abruf weiter";
+          start.notes.unshift(m("startRedir", here, sp.redirect));
+          why.push(m("whyRedir", here));
           here = sp.redirect;
           start.redirect = null;
-          const as = $("as");
-          if (as)
-            as.innerHTML =
-              "<p><strong>Geprüft als: " + esc(here) + "</strong> (" + esc(hereWhy) + ")</p>";
+          show("as", asView);
         }
         cluster = [...new Set([here, ...startAlts.map((a) => a.href)])];
         pages.set(here, start);
         const tb = $("tb");
         if (!startAlts.length) {
           clearInterval(watch);
-          sum("Keine Prüfung möglich.");
+          showM("sum", m("noCheck"));
           if (tb)
-            tb.innerHTML =
-              '<tr class="bad"><td colspan="5">Keine gültigen hreflang-Tags im &lt;head&gt; gefunden.' +
-              (start.bad.length || start.notes.length
-                ? list(start.bad.concat(start.notes.map((x) => "Hinweis: " + x)))
-                : "") +
-              "</td></tr>";
+            show(
+              "tb",
+              () =>
+                '<tr class="bad"><td colspan="5">' +
+                esc(R(m("noTagsFound"))) +
+                (start.bad.length || start.notes.length
+                  ? list(start.bad.concat(start.notes.map((x) => m("note", x))))
+                  : "") +
+                "</td></tr>",
+            );
           return;
         }
         if (tb)
@@ -1023,23 +1184,21 @@
                 (u === here ? " <strong>(Start)</strong>" : "") +
                 '</td><td id="ld' +
                 i +
-                '">' +
-                (u === here
-                  ? startDom
-                    ? "aus DOM"
-                    : start.redirect
-                      ? "Weiterleitung"
-                      : "OK"
-                  : "wartet …") +
-                '</td><td id="st' +
+                '"></td><td id="st' +
                 i +
                 '">…</td><td id="dt' +
                 i +
                 '"></td></tr>',
             )
             .join("");
+        cluster.forEach((u, i) =>
+          showM(
+            "ld" + i,
+            m(u === here ? (startDom ? "ldDom" : start.redirect ? "ldRedir" : "ldOk") : "ldWait"),
+          ),
+        );
         let left = cluster.length - 1;
-        sum("Lade " + left + " Seiten …");
+        showM("sum", m("loadN", left));
         if (!left) evaluate();
         const queue = cluster.map((u, i) => [u, i]).filter((q) => q[0] !== here);
         const next = () => {
@@ -1048,19 +1207,16 @@
           if (!q) return;
           const u = q[0],
             i = q[1];
-          const c = $("ld" + i);
-          if (c) c.textContent = "lädt …";
+          showM("ld" + i, m("ldLoad"));
           (isUrl(u)
-            ? load(u, 0, (w) => {
-                if (c) c.textContent = "429, neuer Versuch in " + w + " s …";
-              })
+            ? load(u, 0, (w) => showM("ld" + i, m("ldRetry", w)))
             : Promise.resolve({
                 alts: [],
                 canon: [],
                 notes: [],
                 noindex: null,
                 redirect: null,
-                error: "Ungültige URL im hreflang-Tag",
+                error: m("badHlUrl"),
               })
           )
             .catch((e) => ({
@@ -1069,21 +1225,13 @@
               notes: [],
               noindex: null,
               redirect: null,
-              error: "Interner Fehler: " + ((e && e.message) || e),
+              error: m("internal", (e && e.message) || e),
             }))
             .then((p) => {
               pages.set(u, p);
-              if (c) c.textContent = p.error ? "Fehler" : p.redirect ? "Weiterleitung" : "OK";
+              showM("ld" + i, m(p.error ? "ldErr" : p.redirect ? "ldRedir" : "ldOk"));
               left--;
-              sum(
-                "Lade … noch " +
-                  left +
-                  " von " +
-                  (cluster.length - 1) +
-                  " Seiten (max. " +
-                  MAXP +
-                  " gleichzeitig)",
-              );
+              showM("sum", m("loadLeft", left, cluster.length - 1, MAXP));
               if (!left) evaluate();
               next();
             });
