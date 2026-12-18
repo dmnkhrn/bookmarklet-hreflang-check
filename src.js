@@ -471,7 +471,7 @@
       (here !== loc
         ? "<p><strong>Geprüft als: " + esc(here) + "</strong> (" + esc(hereWhy) + ")</p>"
         : "") +
-      '</div><div id="sum">Lade Startseite (ausgeliefertes HTML) …</div><div id="tools"><label><input type="checkbox" id="flt"> Nur Fehlerhafte und nicht Prüfbare anzeigen</label><button id="cpy">CSV in Zwischenablage</button><button id="dl">CSV herunterladen</button> <span id="msg"></span></div><table><thead><tr><th>hreflang</th><th>URL</th><th>Laden</th><th>Status</th><th>Details</th></tr></thead><tbody id="tb"></tbody></table><p><a href="https://www.the-boutique-agency.de/de/seo" target="_blank" rel="noopener">SEO-Beratung von The Boutique Agency</a></p></body></html>',
+      '</div><div id="sum">Lade Startseite (ausgeliefertes HTML) …</div><div id="tools"><label><input type="checkbox" id="flt"> Nur Fehlerhafte und nicht Prüfbare anzeigen</label><button id="cpy">CSV in Zwischenablage</button><button id="dl">CSV herunterladen</button> <span id="msg"></span></div><table><thead><tr><th>hreflang</th><th>URL</th><th>Laden</th><th>Status</th><th>Details</th></tr></thead><tbody id="tb"></tbody></table><p><a href="https://url-spy.com/" target="_blank" rel="noopener">URL-Spy - Seiten-Templates und AI-Bot-Zugriffssteuerung überwachen</a></p></body></html>',
   );
   win.document.close();
   const $ = (id) => win.document.getElementById(id);
