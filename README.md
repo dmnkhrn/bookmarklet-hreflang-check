@@ -4,7 +4,7 @@ hreflang errors rarely show up on the page you are looking at. Usually the probl
 
 This bookmarklet checks the **whole hreflang cluster** of the current page, right in your browser. You don't need a crawler, an account or a server.
 
-> **Note:** The result page is in German. The checks themselves apply to any site and language.
+**Languages:** The result page is available in German and English. It starts in German if your browser's preferred language is German, and in English for every other language. Switch with the **DE / EN** buttons in the top right corner at any time, even after the check, and all messages, the summary and the CSV export follow. The checks themselves apply to any site and language.
 
 ## Installation
 
@@ -81,8 +81,8 @@ The summary shows the number of pages and how many are OK, have errors, or could
 |---|---|
 | hreflang | Code(s) the cluster majority assigns to the URL |
 | URL | Page in the cluster, the start page is marked |
-| Laden (loading) | OK, redirect or error |
-| Status | OK (green), Fehlerhaft / errors (red), Nicht prüfbar / not checkable (orange) |
+| Loading | OK, redirect or error |
+| Status | OK (green), errors (red), not checkable (orange) |
 | Details | All issues found on this page, plus notes. Notes don't change the status. |
 
 After the check you get a toolbar above the table:
@@ -135,6 +135,7 @@ The build removes full-line `//` comments, trims indentation and joins all lines
 - Comments are full-line `//` comments only, never at the end of a code line.
 - Statements end with semicolons. The joined code must not rely on line breaks.
 - No multi-line strings or template literals.
+- All user-facing texts live in the dictionary `D` as `[German, English]` pairs. Messages are stored as `m(key, ...args)` and only turned into text by `R()` when shown, so the language can be switched after the check.
 - Avoid `%` followed by two hex digits. Browsers percent-decode `javascript:` URLs, so a sequence like `%20` in the code would change when run as a bookmark.
 
 Formatting with [Prettier](https://prettier.io/) (`--print-width 100`) keeps these rules intact.
