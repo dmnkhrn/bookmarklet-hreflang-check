@@ -6,6 +6,8 @@ This bookmarklet checks the **whole hreflang cluster** of the current page, righ
 
 **Languages:** The result page is available in German and English. It starts in German if your browser's preferred language is German, and in English for every other language. Switch with the **DE / EN** buttons in the top right corner at any time, even after the check, and all messages, the summary and the CSV export follow. The checks themselves apply to any site and language.
 
+Blog article in German: [hreflang-Check via Bookmarklet](https://www.media-affin.de/blog/bookmarklet-hreflang-check)
+
 ## Installation
 
 1. Create a new bookmark in your bookmarks bar.
